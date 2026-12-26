@@ -1,9 +1,11 @@
 """Authentication, profile, and required /api/eval/token endpoints."""
 
+import logging
 import time
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -29,6 +31,7 @@ from app.services.auth_service import (
 )
 
 router = APIRouter(tags=["Auth & Profile"])
+logger = logging.getLogger(__name__)
 
 # Simple per-process sliding window rate limiter for /api/eval/token
 _eval_requests: dict[str, deque[float]] = defaultdict(deque)
@@ -55,6 +58,12 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
         return signup_user(db, payload)
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Database error during signup")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database temporarily unavailable. Please try again.",
+        ) from exc
 
 
 @router.post("/api/auth/login", response_model=AuthResponse)
@@ -63,6 +72,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         return login_user(db, payload.email, payload.password)
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Database error during login")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database temporarily unavailable. Please try again.",
+        ) from exc
 
 
 @router.get("/api/profile", response_model=ProfileResponse)

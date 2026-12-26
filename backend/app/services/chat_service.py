@@ -18,7 +18,13 @@ from app.schemas.chat import (
     ToolTraceItem,
 )
 from app.services.cart_service import view_cart_service
-from app.workflows.ordering_graph import GenieState, ordering_graph
+from app.services.order_service import get_user_order_preferences
+from app.workflows.ordering_graph import (
+    GenieState,
+    ordering_graph,
+    reset_stream_event_sink,
+    set_stream_event_sink,
+)
 
 
 def _get_or_create_session(db: Session, user: User, session_id: str | None, first_message: str) -> ChatSession:
@@ -52,10 +58,12 @@ async def handle_chat_turn(
     message: str,
     session_id: str | None = None,
     mcp_url: str | None = None,
+    event_sink=None,
 ) -> ChatReplyResponse:
     """Persist user message, run LangGraph workflow against live /mcp, persist state & reply."""
     session = _get_or_create_session(db, user, session_id, message)
     current_cart = view_cart_service(db, user).model_dump(mode="json")
+    order_prefs = get_user_order_preferences(db, user.id)
 
     # Save incoming user message
     db.add(
@@ -87,8 +95,10 @@ async def handle_chat_turn(
         "pending_confirmation_id": persisted.get("pending_confirmation_id"),
         "pending_preview": persisted.get("pending_preview"),
         "pending_high_value": persisted.get("pending_high_value", False),
+        "awaiting_high_value_reconfirm": persisted.get("awaiting_high_value_reconfirm", False),
         "pending_restaurant_switch": persisted.get("pending_restaurant_switch"),
         "pending_dietary_confirmation": persisted.get("pending_dietary_confirmation"),
+        "order_preferences": order_prefs,
         "last_order_id": persisted.get("last_order_id"),
         "last_search_filters": persisted.get("last_search_filters", {}),
         "pending_location_change": persisted.get("pending_location_change", False),
@@ -96,7 +106,11 @@ async def handle_chat_turn(
         "dietary_consent_diet": persisted.get("dietary_consent_diet"),
     }
 
-    result_state = await ordering_graph.ainvoke(initial_state)
+    sink_token = set_stream_event_sink(event_sink)
+    try:
+        result_state = await ordering_graph.ainvoke(initial_state)
+    finally:
+        reset_stream_event_sink(sink_token)
     consent_diet = result_state.get("dietary_consent_requested")
     if consent_diet:
         now = datetime.now(timezone.utc)
@@ -130,6 +144,7 @@ async def handle_chat_turn(
         "pending_confirmation_id": result_state.get("pending_confirmation_id"),
         "pending_preview": result_state.get("pending_preview"),
         "pending_high_value": result_state.get("pending_high_value", False),
+        "awaiting_high_value_reconfirm": result_state.get("awaiting_high_value_reconfirm", False),
         "pending_restaurant_switch": result_state.get("pending_restaurant_switch"),
         "pending_dietary_confirmation": result_state.get("pending_dietary_confirmation"),
         "last_order_id": result_state.get("last_order_id"),

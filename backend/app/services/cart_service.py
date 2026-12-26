@@ -164,6 +164,7 @@ def add_to_cart_service(
     quantity: int = 1,
     clear_existing_cart: bool = False,
     dietary_consent_id: str | None = None,
+    replace_quantity: bool = False,
 ) -> CartResponse:
     """Validate dish safety, restaurant availability, and single-restaurant cart rule."""
     if quantity <= 0:
@@ -177,7 +178,11 @@ def add_to_cart_service(
     if not restaurant:
         raise CartError("Restaurant for this dish was not found.", status_code=404, error_code="RESTAURANT_NOT_FOUND")
 
-    available, avail_reason = check_restaurant_availability(restaurant.is_open, restaurant.open_hours, enforce_hours=False)
+    available, avail_reason = check_restaurant_availability(
+        restaurant.is_open,
+        restaurant.open_hours,
+        enforce_hours=get_settings().enforce_open_hours,
+    )
     if not available:
         raise CartError(
             f"Cannot add items from '{restaurant.name}': {avail_reason}",
@@ -269,7 +274,7 @@ def add_to_cart_service(
     cart.restaurant_id = restaurant.id
     existing_item = next((i for i in cart.items if i.dish_id == dish.id), None)
     if existing_item:
-        existing_item.quantity += quantity
+        existing_item.quantity = quantity if replace_quantity else (existing_item.quantity + quantity)
     else:
         db.add(CartItem(cart_id=cart.id, dish_id=dish.id, quantity=quantity))
 

@@ -20,8 +20,9 @@ across backend restarts.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 import re
-from typing import Any, TypedDict
+from typing import Any, Awaitable, Callable, TypedDict
 
 from langgraph.graph import END, StateGraph
 
@@ -50,6 +51,20 @@ _DIET_LABELS = {
 }
 _DIET_RESTRICTIVENESS = {"jain": 0, "veg": 1, "eggetarian": 2, "nonveg": 3}
 
+# Request-scoped async callback used by /api/chat/stream (G1) to emit live tool
+# events while the LangGraph workflow executes.
+_stream_event_sink: ContextVar[Callable[[dict[str, Any]], Awaitable[None]] | None] = ContextVar(
+    "_stream_event_sink", default=None
+)
+
+
+def set_stream_event_sink(sink: Callable[[dict[str, Any]], Awaitable[None]] | None):
+    return _stream_event_sink.set(sink)
+
+
+def reset_stream_event_sink(token) -> None:
+    _stream_event_sink.reset(token)
+
 
 class GenieState(TypedDict, total=False):
     # Inputs for this turn
@@ -64,7 +79,9 @@ class GenieState(TypedDict, total=False):
     pending_confirmation_id: str | None
     pending_preview: dict[str, Any] | None
     pending_high_value: bool
+    awaiting_high_value_reconfirm: bool
     pending_restaurant_switch: dict[str, Any] | None
+    order_preferences: dict[str, Any]
     pending_dietary_confirmation: dict[str, Any] | None
     pending_location_change: bool
     dietary_consent_id: str | None
@@ -251,6 +268,14 @@ async def _invoke_and_trace(
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
     """Call an actual MCP tool over Streamable HTTP and append its trace entry."""
+    traced_arguments = dict(arguments)
+    if "dietary_consent_id" in traced_arguments:
+        traced_arguments["dietary_consent_id"] = "[redacted]"
+
+    sink = _stream_event_sink.get()
+    if sink:
+        await sink({"event": "tool_start", "tool_name": tool_name, "arguments": traced_arguments})
+
     result = await call_mcp_tool(
         tool_name=tool_name,
         arguments=arguments,
@@ -258,44 +283,61 @@ async def _invoke_and_trace(
         mcp_url=state.get("mcp_url"),
     )
     summary, status = _summarize_tool_result(tool_name, result)
-    traced_arguments = dict(arguments)
-    if "dietary_consent_id" in traced_arguments:
-        traced_arguments["dietary_consent_id"] = "[redacted]"
+    entry = {
+        "tool_name": tool_name,
+        "arguments": traced_arguments,
+        "summary": summary,
+        "status": status,
+    }
     trace = list(state.get("tool_calls") or [])
-    trace.append(
-        {
-            "tool_name": tool_name,
-            "arguments": traced_arguments,
-            "summary": summary,
-            "status": status,
-        }
-    )
+    trace.append(entry)
     state["tool_calls"] = trace
+
+    if sink:
+        await sink({"event": "tool_result", **entry})
     return result
 
 
-def _find_dish_candidate_by_name(query: str | None, city: str | None) -> tuple[str | None, str | None]:
-    """Read-only lookup helper to map a dish name request like 'prawn curry' to a real dish_id so MCP add_to_cart validates it."""
+def _find_dish_candidate_by_name(
+    query: str | None,
+    city: str | None,
+    max_budget: float | None = None,
+    cuisine: str | None = None,
+    spice_preference: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Read-only lookup helper mapping a dish name to a dish_id within city & request filters.
+
+    Strictly stays inside the target city (never silently returns an out-of-city dish).
+    """
     if not query:
         return None, None
+    from app.services.restaurant_service import _spice_matches
+
     db = SessionLocal()
     try:
         q = db.query(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id)
         if city:
             q = q.filter(Restaurant.city.ilike(city))
+        if cuisine:
+            q = q.filter(Restaurant.cuisine.ilike(f"%{cuisine.strip()}%"))
         q = q.filter(Dish.name.ilike(f"%{query.strip()}%"))
-        row = q.order_by(Restaurant.is_open.desc(), Dish.rating.desc()).first()
-        if not row:
-            # Retry across all cities so allergen/diet refusal still triggers explicitly
-            row = (
-                db.query(Dish, Restaurant)
-                .join(Restaurant, Dish.restaurant_id == Restaurant.id)
-                .filter(Dish.name.ilike(f"%{query.strip()}%"))
-                .order_by(Restaurant.is_open.desc(), Dish.rating.desc())
-                .first()
-            )
-        if row:
-            return row[0].id, row[0].name
+        candidates = q.order_by(Restaurant.is_open.desc(), Dish.rating.desc()).all()
+
+        # First prefer open restaurants matching budget and spice preference
+        for dish, _rest in candidates:
+            if not _rest.is_open:
+                continue
+            if max_budget is not None and dish.price > max_budget:
+                continue
+            if not _spice_matches(dish.spice_level, spice_preference):
+                continue
+            return dish.id, dish.name
+
+        # If none matched budget/spice, only fall back to exact-name in-city match
+        # when no budget filter was requested (so allergen/diet trap tests still trigger
+        # an explicit guardrail block, while budget-constrained requests do not add over-budget dishes).
+        if max_budget is None and candidates:
+            return candidates[0][0].id, candidates[0][0].name
         return None, None
     finally:
         db.close()
@@ -499,8 +541,25 @@ async def location_clarification_node(state: GenieState) -> GenieState:
     return state
 
 
+def _effective_max_budget(intent: ParsedIntent, state: GenieState) -> float | None:
+    """Apply explicit request budget first, falling back to saved profile default_budget (M5)."""
+    if intent.max_budget is not None:
+        return intent.max_budget
+    msg = (state.get("user_message") or "").lower()
+    if re.search(r"\b(any\s+budget|no\s+budget(\s+limit)?|ignore\s+budget)\b", msg):
+        return None
+    default_b = (state.get("profile") or {}).get("default_budget")
+    return float(default_b) if default_b is not None else None
+
+
 async def search_node(state: GenieState) -> GenieState:
     intent = ParsedIntent.model_validate(state["intent"])
+    # G2: Handle "my usual" / "order again" preference memory requests
+    if re.search(r"\b(my\s+usual|the\s+usual|order\s+again|same\s+as\s+last\s+time)\b", state.get("user_message", ""), re.IGNORECASE):
+        prefs = state.get("order_preferences") or {}
+        if prefs.get("has_history") and prefs.get("usual_restaurant_id"):
+            intent.restaurant_id = prefs["usual_restaurant_id"]
+
     args: dict[str, Any] = {}
     city = intent.city or state.get("profile", {}).get("city")
     if city:
@@ -512,8 +571,9 @@ async def search_node(state: GenieState) -> GenieState:
         args["nonveg_only"] = True
     if intent.jain_only:
         args["jain_only"] = True
-    if intent.max_budget is not None:
-        args["max_budget"] = intent.max_budget
+    effective_budget = _effective_max_budget(intent, state)
+    if effective_budget is not None:
+        args["max_budget"] = effective_budget
     if intent.max_eta is not None:
         args["max_eta"] = intent.max_eta
     if intent.min_rating is not None:
@@ -555,14 +615,28 @@ async def search_node(state: GenieState) -> GenieState:
     data = res["data"]
     restaurants = data.get("restaurants", [])
     relaxed_filters: list[str] = []
-    for filter_name in ("cuisine", "query"):
-        if restaurants or filter_name not in args:
-            continue
-        relaxed_filters.append(filter_name)
+    # Try relaxing one filter at a time:
+    # 1) drop cuisine (keep dish query, e.g. "pani puri" in Street Food instead of South Indian)
+    # 2) drop dish query (keep cuisine, e.g. "Desserts" when "ice cream" isn't on the menu)
+    # 3) drop both only if neither alone yields results
+    relax_candidates: list[list[str]] = []
+    if "cuisine" in args and "query" in args:
+        if args.get("cuisine") == "Desserts":
+            relax_candidates = [["query"], ["cuisine"], ["cuisine", "query"]]
+        else:
+            relax_candidates = [["cuisine"], ["query"], ["cuisine", "query"]]
+    elif "cuisine" in args:
+        relax_candidates = [["cuisine"]]
+    elif "query" in args:
+        relax_candidates = [["query"]]
+
+    for drop_keys in relax_candidates:
+        if restaurants:
+            break
         relaxed_args = {
-            key: value for key, value in args.items() if key not in relaxed_filters
+            key: value for key, value in args.items() if key not in drop_keys
         }
-        if filter_name == "query" and intent.nonveg_only:
+        if "query" in drop_keys and intent.nonveg_only:
             relaxed_args["nonveg_only"] = True
         relaxed_res = await _invoke_and_trace(state, "search_restaurants", relaxed_args)
         if not relaxed_res.get("ok"):
@@ -571,6 +645,8 @@ async def search_node(state: GenieState) -> GenieState:
             return state
         data = relaxed_res["data"]
         restaurants = data.get("restaurants", [])
+        if restaurants or drop_keys == relax_candidates[-1]:
+            relaxed_filters = drop_keys
 
     state["restaurants"] = restaurants[:6]
     state["last_restaurants"] = restaurants[:6]
@@ -636,33 +712,37 @@ async def cart_node(state: GenieState) -> GenieState:
     state["pending_confirmation_id"] = None
     state["pending_preview"] = None
     state["pending_high_value"] = False
+    state["awaiting_high_value_reconfirm"] = False
     state["pending_restaurant_switch"] = None
 
-    target_dish_id = intent.dish_id
+    # G2: If user says "order my usual", resolve their most frequently ordered dish
+    if not intent.dish_id and re.search(r"\b(my\s+usual|the\s+usual|order\s+again|same\s+as\s+last\s+time)\b", state.get("user_message", ""), re.IGNORECASE):
+        prefs = state.get("order_preferences") or {}
+        if prefs.get("has_history") and prefs.get("usual_dishes"):
+            target_dish_id = prefs["usual_dishes"][0]["dish_id"]
+        else:
+            state["draft_reply"] = "You don't have any past orders yet, so I don't know your usual! Tell me what you're craving and I'll find options."
+            state["structured_facts"] = {"has_order_history": False}
+            return state
+    else:
+        target_dish_id = intent.dish_id
 
     if action == "update_quantity":
         cart_items = (state.get("cart") or {}).get("items", [])
         if cart_items:
             last_item = cart_items[-1]
-            # Call MCP view_cart first, then add delta or use service via search/cart
-            from app.services.cart_service import update_cart_item_service
-            from app.core.database import SessionLocal as _SL
-            from app.models.user import User
-            db = _SL()
-            try:
-                user = db.query(User).filter(User.id == state["profile"]["user_id"]).first()
-                updated = update_cart_item_service(db, user, last_item["dish_id"], qty)
-                state["cart"] = updated.model_dump(mode="json")
-                state["tool_calls"].append(
-                    {
-                        "tool_name": "view_cart",
-                        "arguments": {},
-                        "summary": f"Updated {last_item['dish_name']} quantity to {qty}. Cart total ₹{updated.total_amount:.2f}.",
-                        "status": "success",
-                    }
-                )
-            finally:
-                db.close()
+            if qty == 0:
+                state["draft_reply"] = "Please use the Cart page or click Remove to delete an item, or tell me a positive quantity."
+                return state
+            update_res = await _invoke_and_trace(
+                state,
+                "add_to_cart",
+                {"dish_id": last_item["dish_id"], "quantity": qty, "replace_quantity": True},
+            )
+            if not update_res.get("ok"):
+                state["draft_reply"] = f"Couldn't update quantity: {update_res.get('error')}"
+                return state
+            state["cart"] = update_res["data"]
             # Generate fresh preview automatically after modifying quantity
             preview_res = await _invoke_and_trace(state, "preview_order", {})
             if preview_res.get("ok"):
@@ -723,16 +803,21 @@ async def cart_node(state: GenieState) -> GenieState:
         return state
 
     # Resolve dish_id from explicit ID, recent search results, or dish name lookup
+    effective_budget = _effective_max_budget(intent, state)
     if not target_dish_id and intent.query:
-        # Check recent search dishes first
+        # Check recent search dishes first (honoring budget if specified)
         for d in state.get("last_dishes") or []:
             if intent.query.lower() in d.get("name", "").lower():
-                target_dish_id = d["id"]
-                break
+                if effective_budget is None or float(d.get("price", 0)) <= effective_budget:
+                    target_dish_id = d["id"]
+                    break
         if not target_dish_id:
             target_dish_id, _ = _find_dish_candidate_by_name(
                 intent.query,
                 intent.city or state.get("profile", {}).get("city"),
+                max_budget=effective_budget,
+                cuisine=intent.cuisine,
+                spice_preference=intent.spice_preference,
             )
 
     if not target_dish_id and state.get("last_dishes") and intent.restaurant_name is None:
@@ -756,7 +841,7 @@ async def cart_node(state: GenieState) -> GenieState:
                         else None
                     ),
                     "jain_only": intent.jain_only or None,
-                    "max_budget": intent.max_budget,
+                    "max_budget": effective_budget,
                     "spice_preference": intent.spice_preference,
                     "allergens": sorted(
                         set(state.get("profile", {}).get("allergens", [])) | set(intent.allergens)
@@ -765,6 +850,37 @@ async def cart_node(state: GenieState) -> GenieState:
                 if v is not None
             },
         )
+        if not (search_res.get("ok") and search_res["data"].get("restaurants")) and intent.query and " " in intent.query.strip():
+            # Try individual keyword tokens (e.g. "paneer" from "paneer biryani") in the same city & filters
+            for token in intent.query.strip().split():
+                if len(token) < 3:
+                    continue
+                token_args = {
+                    k: v
+                    for k, v in {
+                        "city": intent.city or state.get("profile", {}).get("city"),
+                        "query": token,
+                        "cuisine": intent.cuisine,
+                        "diet": intent.diet or state.get("dietary_consent_diet") or state.get("profile", {}).get("diet") or "veg",
+                        "nonveg_only": (
+                            True
+                            if intent.nonveg_only or _MEAT_SPECIFIC_QUERY_RE.search(intent.query or "")
+                            else None
+                        ),
+                        "jain_only": intent.jain_only or None,
+                        "max_budget": effective_budget,
+                        "spice_preference": intent.spice_preference,
+                        "allergens": sorted(
+                            set(state.get("profile", {}).get("allergens", [])) | set(intent.allergens)
+                        ) or None,
+                    }.items()
+                    if v is not None
+                }
+                token_res = await _invoke_and_trace(state, "search_restaurants", token_args)
+                if token_res.get("ok") and token_res["data"].get("restaurants"):
+                    search_res = token_res
+                    break
+
         if search_res.get("ok") and search_res["data"].get("restaurants"):
             restaurants = search_res["data"]["restaurants"]
             state["restaurants"] = restaurants[:4]
@@ -931,6 +1047,7 @@ async def approval_node(state: GenieState) -> GenieState:
     # Authoritative safety check against ambiguous approval phrases
     if not is_explicit_order_approval(state["user_message"]):
         state["pending_approval"] = True
+        state["high_value_approval_required"] = bool(state.get("pending_high_value"))
         state["draft_reply"] = (
             "I won't place the order until you explicitly approve it. "
             "Please reply **\"Yes, place the order\"** or click **Confirm & Place**."
@@ -938,10 +1055,29 @@ async def approval_node(state: GenieState) -> GenieState:
         state["structured_facts"] = {"approval_status": "not_explicit"}
         return state
 
+    # M4/M5: Orders above ₹2,000 require an explicit second confirmation even in typed chat.
+    if state.get("pending_high_value"):
+        msg_lower = (state.get("user_message") or "").lower()
+        explicit_high_value_phrase = bool(
+            re.search(r"\b(high[\s-]?value|2000|2,000|over\s+2000)\b", msg_lower)
+        )
+        if not state.get("awaiting_high_value_reconfirm") and not explicit_high_value_phrase:
+            total = (state.get("pending_preview") or {}).get("total_amount", 0)
+            state["awaiting_high_value_reconfirm"] = True
+            state["pending_approval"] = True
+            state["high_value_approval_required"] = True
+            state["draft_reply"] = (
+                f"⚠️ **Extra confirmation required:** Your order total is **₹{total:.2f}** (above ₹2,000). "
+                "Please reply **\"Confirm high-value order\"** (or check the box and click **Confirm & Place**) to finalize."
+            )
+            state["structured_facts"] = {"approval_status": "awaiting_high_value_reconfirm", "total_amount": total}
+            return state
+
     res = await _invoke_and_trace(state, "place_order", {"confirmation_id": confirmation_id})
     state["pending_confirmation_id"] = None
     state["pending_preview"] = None
     state["pending_high_value"] = False
+    state["awaiting_high_value_reconfirm"] = False
 
     if not res.get("ok"):
         state["draft_reply"] = f"Order could not be placed: {res.get('error')}"

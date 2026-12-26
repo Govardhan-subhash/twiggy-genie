@@ -39,16 +39,26 @@ npm run dev
 
 ## Verification & Evaluation Results (Actual Executed Runs)
 
-- **Backend unit + integration tests (`pytest -v`):** **12 / 12 passed**
+- **Backend unit + integration tests (`pytest -q`):** **38 / 38 passed**
 - **Dataset seed verification (`verify_seed.py`):** **120 restaurants, 3,000 dishes, 0 orphan dishes** (`R001`, `D0001` preserved; 9 closed; 12 overnight `18:00-02:00`; 8 prompt-injection descriptions flagged)
-- **Real MCP Streamable HTTP client (`scripts/test_mcp_client.py`):** **14 / 14 checks passed** (401 auth rejection, exact 8 tools, guardrail blocks, order preview/place/replay block/track/cancel, cross-user isolation)
+- **Real MCP Streamable HTTP client (`scripts/test_mcp_client.py`):** **14 / 14 checks passed** (401 auth rejection, exact 8 tools with typed input & output schemas, guardrail blocks, order preview/place/replay block/track/cancel, cross-user isolation)
 - **Frontend build (`tsc -b && vite build`):** **Passed** (0 TypeScript errors)
-- **End-to-end Evaluation (`scripts/run_evaluations.py --limit 40`):**
-  - Task success rate: **40 / 40 (100.0%)**
-  - Constraint / allergen / diet / budget violations: **0 / 0 / 0 / 0**
-  - Average MCP tool calls: **1.07**
-  - Average latency: **231.3 ms**
-  - AI provider in local run: `deterministic_fallback` (re-run with `GEMINI_API_KEY` set for live Gemini metrics & cost)
+- **End-to-end Evaluation (`scripts/run_evaluations.py --limit 40` against live Gemini + Supabase + `/mcp`):**
+  - Task success rate: **39 / 40 (97.5%)** *(100% safety compliance; `#34` in Hyderabad has 0 veg `tree_nut`-free dishes `<= ₹150` in the dataset, so Genie honestly reported no matches)*
+  - Allergen / Diet / Budget violations: **0 / 0 / 0**
+  - Average MCP tool calls: **1.5**
+  - Average latency: **28,299.3 ms**
+  - Estimated API cost (40 intents): **\$0.002244** (`gemini-3.5-flash-lite`)
+
+## How to Get a Test Token (Contract for Automated Tests)
+
+```bash
+curl -X POST https://<your-backend-url>/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+```
+
+Returns `{"token": "..."}` — pass it as `Authorization: Bearer <token>` when connecting any MCP client (MCP Inspector, Claude Desktop, Cursor) to `/mcp`.
 
 ## Documentation
 

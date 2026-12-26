@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import get_settings
 from app.core.normalization import normalize_allergens, normalize_city, normalize_diet
 from app.models.restaurant import Dish, Restaurant
 from app.models.user import User
@@ -99,9 +100,12 @@ def search_restaurants_service(
     nonveg_only: bool = False,
     only_open: bool = True,
     limit: int = 12,
-    enforce_hours: bool = False,
+    enforce_hours: bool | None = None,
 ) -> SearchRestaurantsResponse:
     """Search restaurants and filter dishes using authoritative PostgreSQL data and guardrails."""
+    settings = get_settings()
+    if enforce_hours is None:
+        enforce_hours = settings.enforce_open_hours
     profile = user.profile
     effective_city = normalize_city(city or profile.city)
     effective_diet = normalize_diet(diet or profile.diet) or "veg"
@@ -187,12 +191,16 @@ def search_restaurants_service(
             )
             if eta_minutes is None:
                 eta_missing_note = note
-            if max_eta is not None and eta_minutes is not None and eta_minutes > max_eta:
-                continue
-
-            # If user has no coordinates, filter by prep_minutes <= max_eta as a transparent upper hint
-            if max_eta is not None and eta_minutes is None and dish.prep_minutes > max_eta:
-                continue
+            if max_eta is not None:
+                if eta_minutes is not None:
+                    if eta_minutes > max_eta:
+                        continue
+                else:
+                    # Without customer coordinates, exact travel time is unknown;
+                    # exclude dishes whose prep time alone already exceeds max_eta,
+                    # and keep eta_missing_note explaining that coordinates are needed.
+                    if dish.prep_minutes > max_eta:
+                        continue
 
             matching_dishes.append(
                 DishSchema(
@@ -287,7 +295,7 @@ def get_menu_service(db: Session, user: User, restaurant_id: str) -> MenuRespons
     available_now, availability_reason = check_restaurant_availability(
         restaurant.is_open,
         restaurant.open_hours,
-        enforce_hours=False,
+        enforce_hours=get_settings().enforce_open_hours,
     )
     safe_desc, flagged_injection = sanitize_untrusted_text(restaurant.description)
     dishes = sorted(

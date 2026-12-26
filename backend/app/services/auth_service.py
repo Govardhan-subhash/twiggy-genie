@@ -77,6 +77,12 @@ def login_user(db: Session, email: str, password: str) -> AuthResponse:
     user = db.query(User).filter(User.email == email.strip().lower()).first()
     if not user or not verify_password(password, user.password_hash):
         raise AuthError("Invalid email or password.", status_code=401)
+    if not user.profile:
+        # Defensive auto-heal if a user row was ever created without a profile
+        profile = UserProfile(user_id=user.id, name=user.email.split("@")[0], city="Bengaluru", diet="veg", allergens=[])
+        db.add(profile)
+        db.commit()
+        db.refresh(user)
 
     token = create_access_token(user_id=user.id, email=user.email, is_eval=user.is_eval)
     return AuthResponse(access_token=token, profile=build_profile_response(user))

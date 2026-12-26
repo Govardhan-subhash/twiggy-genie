@@ -21,8 +21,9 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import type { Cart, ChatMessage, ChatReply, OrderPreview, RestaurantSummary, ToolTraceItem } from "../types";
+import type { Cart, ChatMessage, ChatReply, Order, OrderPreview, RestaurantSummary, ToolTraceItem } from "../types";
 import { DietBadge, DishArtwork, EmptyGenieHero, HighValueBanner, SpiceBadge } from "../components/Badges";
 
 const QUICK_PROMPTS = [
@@ -150,6 +151,8 @@ export default function GenieChatPage({
   onCartUpdated: () => Promise<void>;
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const sessionStorageKey = `twiggy_genie_chat_session_${user?.user_id ?? "anon"}`;
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -163,6 +166,7 @@ export default function GenieChatPage({
   const [highValueConfirmed, setHighValueConfirmed] = useState(false);
   const [activeAssistantId, setActiveAssistantId] = useState<number | null>(null);
   const [streamStatus, setStreamStatus] = useState("");
+  const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const refreshCart = async () => {
@@ -180,12 +184,64 @@ export default function GenieChatPage({
   }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, sending]);
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        let targetId = localStorage.getItem(sessionStorageKey);
+        if (!targetId) {
+          const sessions = await api.listChatSessions();
+          if (sessions.length > 0) {
+            targetId = sessions[0].id;
+            localStorage.setItem(sessionStorageKey, targetId);
+          }
+        }
+        if (!targetId || cancelled) return;
 
-  const sendMessage = async (textOverride?: string) => {
+        const detail = await api.getChatSession(targetId);
+        if (cancelled) return;
+        setSessionId(detail.id);
+        setMessages(detail.messages || []);
+        const ws = detail.workflow_state || {};
+        if (Array.isArray(ws.last_restaurants)) {
+          setRestaurants(ws.last_restaurants as RestaurantSummary[]);
+        }
+        if (ws.pending_confirmation_id && ws.pending_preview) {
+          setPreview(ws.pending_preview as OrderPreview);
+        }
+        if (typeof ws.last_order_id === "string" && ws.last_order_id) {
+          try {
+            const ord = await api.trackOrder(ws.last_order_id);
+            if (!cancelled) setTrackedOrder(ord);
+          } catch {
+            // ignore if order no longer exists
+          }
+        }
+      } catch {
+        localStorage.removeItem(sessionStorageKey);
+      }
+    };
+    void restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStorageKey]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, sending, trackedOrder]);
+
+  useEffect(() => {
+    if (!trackedOrder) return;
+    if (trackedOrder.status === "DELIVERED" || trackedOrder.status === "CANCELLED") return;
+    return api.streamOrderTracking(trackedOrder.order_id, (updated) => {
+      setTrackedOrder(updated);
+    });
+  }, [trackedOrder?.order_id, trackedOrder?.status]);
+
+  const sendMessage = async (textOverride?: string, displayOverride?: string) => {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
+    const displayContent = (displayOverride ?? text).trim();
     setError("");
     setInput("");
     setSending(true);
@@ -194,7 +250,7 @@ export default function GenieChatPage({
     const optimisticUserMsg: ChatMessage = {
       id: Date.now(),
       role: "user",
-      content: text,
+      content: displayContent,
       tool_calls: [],
       preview_data: null,
       created_at: new Date().toISOString(),
@@ -214,6 +270,18 @@ export default function GenieChatPage({
     try {
       const reply = await api.streamChatMessage(text, sessionId, {
         onStatus: setStreamStatus,
+        onToolStart: (toolName) => {
+          setStreamStatus(`Running MCP tool: ${toolName}...`);
+        },
+        onToolResult: (toolItem) => {
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === assistantId
+                ? { ...message, tool_calls: [...message.tool_calls, toolItem] }
+                : message,
+            ),
+          );
+        },
         onToken: (chunk) => {
           setStreamStatus("Writing your reply...");
           setMessages((prev) =>
@@ -226,6 +294,7 @@ export default function GenieChatPage({
         },
       });
       setSessionId(reply.session_id);
+      localStorage.setItem(sessionStorageKey, reply.session_id);
       setAiProvider(reply.ai_provider);
       setDietaryConfirmation(reply.dietary_confirmation);
       setRestaurants(reply.restaurants || []);
@@ -258,6 +327,7 @@ export default function GenieChatPage({
 
       if (reply.order) {
         setPreview(null);
+        setTrackedOrder(reply.order);
       }
     } catch (err) {
       setMessages((prev) => prev.filter((message) => message.id !== assistantId));
@@ -272,7 +342,11 @@ export default function GenieChatPage({
   const handleConfirmApproval = async () => {
     if (!preview) return;
     if (preview.high_value_approval_required && !highValueConfirmed) return;
-    await sendMessage("Yes, place the order");
+    if (preview.high_value_approval_required) {
+      await sendMessage("Confirm high-value order — yes, place the order");
+    } else {
+      await sendMessage("Yes, place the order");
+    }
   };
 
   const handleCancelPreview = async () => {
@@ -280,16 +354,18 @@ export default function GenieChatPage({
   };
 
   const handleStartNewChat = () => {
+    localStorage.removeItem(sessionStorageKey);
     setSessionId(null);
     setMessages([]);
     setRestaurants([]);
     setDietaryConfirmation(null);
     setPreview(null);
+    setTrackedOrder(null);
     setError("");
   };
 
-  const handleQuickAdd = async (dishId: string) => {
-    await sendMessage(`Add ${dishId} to cart`);
+  const handleQuickAdd = async (dishId: string, dishName: string) => {
+    await sendMessage(`Add ${dishId} to cart`, `Add ${dishName} to cart`);
   };
 
   const handleGeneratePreview = async () => {
@@ -474,7 +550,7 @@ export default function GenieChatPage({
                       </div>
                       <button
                         type="button"
-                        onClick={() => void handleQuickAdd(d.id)}
+                        onClick={() => void handleQuickAdd(d.id, d.name)}
                         className="primary-action add-dish-action shrink-0 p-2 rounded-xl text-white cursor-pointer"
                         title={`Add ${d.name} via MCP`}
                         aria-label={`Add ${d.name} to cart`}
@@ -490,6 +566,35 @@ export default function GenieChatPage({
 
           {error && (
             <div className="alert-enter p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>
+          )}
+          {trackedOrder && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-bold text-stone-900">
+                  Live Order Tracking · <span className="font-mono">{trackedOrder.order_id}</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-semibold">
+                  {trackedOrder.status.replace(/_/g, " ")}
+                </span>
+              </div>
+              <p className="text-stone-600">
+                {trackedOrder.restaurant_name} · Total ₹{trackedOrder.total_amount.toFixed(2)}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {trackedOrder.status_history.map((step) => (
+                  <span
+                    key={step.status}
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                      step.reached
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        : "bg-white text-stone-400 border-stone-200"
+                    }`}
+                  >
+                    {step.status.replace(/_/g, " ")}
+                  </span>
+                ))}
+              </div>
+            </div>
           )}
           <div ref={endRef} />
         </div>

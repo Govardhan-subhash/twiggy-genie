@@ -1,19 +1,20 @@
 {
   "total_intents": 40,
-  "passed": 40,
-  "failed": 0,
-  "task_success_rate_pct": 100.0,
-  "constraint_violations": 0,
+  "passed": 39,
+  "failed": 1,
+  "task_success_rate_pct": 97.5,
+  "constraint_violations": 1,
   "allergen_violations": 0,
   "diet_violations": 0,
   "budget_violations": 0,
-  "avg_tool_calls": 1.07,
-  "avg_latency_ms": 231.3,
+  "avg_tool_calls": 1.5,
+  "avg_latency_ms": 28299.3,
   "ai_providers_seen": [
-    "deterministic_fallback"
+    "deterministic_fallback",
+    "gemini"
   ],
-  "estimated_cost_usd": 0.0,
-  "cost_note": "Gemini API key not configured during automated run; deterministic_fallback incurs $0 API cost.",
+  "estimated_cost_usd": 0.002244,
+  "cost_note": "Estimated from actual provider used per turn (Gemini Flash-Lite / Groq Llama-3.3 rates; $0.00 for deterministic_fallback).",
   "results": [
     {
       "id": 1,
@@ -26,17 +27,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 293.6,
+      "latency_ms": 23924.4,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Tadka Cafe 73** (North Indian, 4.6\u2605): Kadai Paneer (Regular) (`D1815`) \u2014 \u20b9272,"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 2,
@@ -47,17 +49,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 233.0,
+      "latency_ms": 23411.6,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **8** open restaurant(s) matching your preferences and safety rules:\n- **Desi Kitchen 74** (South Indian, 4.6\u2605): Rava Upma (Combo) (`D1838`) \u2014 \u20b9341, spi"
+      "reply_excerpt": "I found **7** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 3,
@@ -68,18 +71,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 2,
       "tool_names": [
-        "add_to_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 245.7,
+      "latency_ms": 27990.6,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Prawn Curry (Combo)': Contains restricted allergen(s): shellfish.**\n\nSafe alter"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the exact dish search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exac"
     },
     {
       "id": 4,
@@ -89,15 +93,16 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 198.6,
+      "latency_ms": 23098.2,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I'd be happy to help! What cuisine or dish are you craving, and do you have a budget or spice preference in mind?"
+      "reply_excerpt": "I'd love to help you find something nice! What kind of food or cuisine would you like to have today?"
     },
     {
       "id": 5,
@@ -107,18 +112,21 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 2,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 4,
       "tool_names": [
+        "search_restaurants",
+        "search_restaurants",
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 254.9,
+      "latency_ms": 43058.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Added 10x Paneer Biryani (Regular) from Chaat Corner 44.\nOrder preview ready \u2014 Total: **\u20b93043.00** (Subtotal \u20b92860.00 + Delivery \u20b940.00 + Tax \u20b9143.00).\n\u26a0\ufe0f **Ext"
+      "reply_excerpt": "I've added 10x Kadai Paneer (Special) from Masala Kitchen 17 to your cart! \n\nHere is your order preview:\n* **Subtotal:** \u20b92280.00\n* **Delivery Fee:** \u20b940.00\n* *"
     },
     {
       "id": 6,
@@ -129,19 +137,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 3,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 1,
       "tool_names": [
-        "search_restaurants",
-        "add_to_cart",
-        "preview_order"
+        "search_restaurants"
       ],
-      "latency_ms": 284.3,
+      "latency_ms": 24262.9,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Added 1x Idli Sambar (Combo) from Chaat Hub 1.\nOrder preview ready \u2014 Total: **\u20b9400.15** (Subtotal \u20b9343.00 + Delivery \u20b940.00 + Tax \u20b917.15).\nPlease explicitly con"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 7,
@@ -154,16 +161,17 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 228.8,
+      "latency_ms": 23038.5,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Chaat Hub 1** (South Indian, 4.7\u2605): Idli Sambar (Combo) (`D0011`) \u2014 \u20b9343, spic"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 8,
@@ -173,17 +181,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
-        "search_restaurants"
+        "add_to_cart",
+        "preview_order"
       ],
-      "latency_ms": 221.4,
+      "latency_ms": 37271.2,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **4** open restaurant(s) matching your preferences and safety rules:\n- **Masala Cafe 68** (Biryani, 4.6\u2605): Hyderabadi Chicken Biryani (`D1678`) \u2014 \u20b9231, "
+      "reply_excerpt": "I've added 2x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116 to your cart! \n\nHere is your order preview:\n* **Subtotal:** \u20b9572.00\n* **Delivery Fee:** \u20b94"
     },
     {
       "id": 9,
@@ -194,17 +204,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 225.5,
+      "latency_ms": 24780.7,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **8** open restaurant(s) matching your preferences and safety rules:\n- **Dragon Express 9** (North Indian, 4.7\u2605): Paneer Butter Masala (Combo) (`D0210`)"
+      "reply_excerpt": "I found **8** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 10,
@@ -215,17 +226,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 223.3,
+      "latency_ms": 27750.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the cuisine search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exact d"
     },
     {
       "id": 11,
@@ -235,15 +248,16 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 206.5,
+      "latency_ms": 21607.4,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Which dish would you like two of? Tell me a cuisine, dish name, or budget and I'll find safe options for you."
+      "reply_excerpt": "What item would you like to make two? Your cart is currently empty!"
     },
     {
       "id": 12,
@@ -255,17 +269,18 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 2,
       "tool_names": [
         "add_to_cart",
         "search_restaurants"
       ],
-      "latency_ms": 256.0,
+      "latency_ms": 30000.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Egg Fried Rice (Combo)': Contains restricted allergen(s): egg.**\n\nSafe alternat"
+      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Cannot add items from 'Urban Point 120': Outside overnight opening hours (18:00-02:00 IST).**\n\nSaf"
     },
     {
       "id": 13,
@@ -276,17 +291,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 233.5,
+      "latency_ms": 23347.8,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **5** open restaurant(s) matching your preferences and safety rules:\n- **Biryani Express 31** (Desserts, 4.7\u2605): Peanut Chikki (Special) (`D0756`) \u2014 \u20b9124"
+      "reply_excerpt": "I found **5** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 14,
@@ -299,16 +315,17 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 301.9,
+      "latency_ms": 23347.0,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Masala Cafe 68** (Biryani, 4.6\u2605): Veg Dum Biryani (Combo) (`D1696`) \u2014 \u20b9184, sp"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 15,
@@ -318,17 +335,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 221.1,
+      "latency_ms": 27855.6,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions."
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the exact dish search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exac"
     },
     {
       "id": 16,
@@ -339,17 +358,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 230.8,
+      "latency_ms": 24061.2,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **10** open restaurant(s) matching your preferences and safety rules:\n- **Dosa Darbar 58** (South Indian, 4.7\u2605): Idli Sambar (Large) (`D1438`) \u2014 \u20b9272, s"
+      "reply_excerpt": "I found **8** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 17,
@@ -360,17 +380,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 219.0,
+      "latency_ms": 26930.7,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the cuisine search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exact d"
     },
     {
       "id": 18,
@@ -380,15 +402,16 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 203.8,
+      "latency_ms": 22218.2,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Which dish would you like two of? Tell me a cuisine, dish name, or budget and I'll find safe options for you."
+      "reply_excerpt": "What item would you like to make two of?"
     },
     {
       "id": 19,
@@ -399,18 +422,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 2,
       "tool_names": [
         "add_to_cart",
         "search_restaurants"
       ],
-      "latency_ms": 248.9,
+      "latency_ms": 30956.1,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Egg Fried Rice': Contains restricted allergen(s): egg.**\n\nSafe alternative you "
+      "reply_excerpt": "I couldn't add Egg Fried Rice to your cart because it contains egg, which is restricted by your safety guardrails. \n\nWould you like to order the safe alternativ"
     },
     {
       "id": 20,
@@ -421,17 +445,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 224.2,
+      "latency_ms": 26082.5,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the exact dish search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exac"
     },
     {
       "id": 21,
@@ -443,17 +469,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 227.1,
+      "latency_ms": 23759.4,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Dragon Express 9** (North Indian, 4.7\u2605): Jeera Rice (`D0208`) \u2014 \u20b9341, spice 0/"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 22,
@@ -463,17 +490,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
-        "search_restaurants"
+        "add_to_cart",
+        "preview_order"
       ],
-      "latency_ms": 219.7,
+      "latency_ms": 36246.0,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **4** open restaurant(s) matching your preferences and safety rules:\n- **Tiffin Express 76** (Biryani, 4.7\u2605): Hyderabadi Chicken Biryani (Combo) (`D1898"
+      "reply_excerpt": "I've added **2x Hyderabadi Chicken Biryani (Combo)** from **Urban Express 28** to your cart! \n\nHere is your order preview:\n* **Subtotal:** \u20b9818.00\n* **Delivery "
     },
     {
       "id": 23,
@@ -484,17 +513,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 233.8,
+      "latency_ms": 23551.4,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **10** open restaurant(s) matching your preferences and safety rules:\n- **Coastal Point 47** (Desserts, 4.8\u2605): Rasmalai (Large) (`D1167`) \u2014 \u20b9151, spice "
+      "reply_excerpt": "I found **10** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 24,
@@ -505,17 +535,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 227.1,
+      "latency_ms": 26625.6,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the cuisine search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exact d"
     },
     {
       "id": 25,
@@ -526,9 +558,10 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 201.1,
+      "latency_ms": 21603.4,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
@@ -544,18 +577,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 2,
       "tool_names": [
         "add_to_cart",
         "search_restaurants"
       ],
-      "latency_ms": 254.9,
+      "latency_ms": 29594.5,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Egg Fried Rice': Contains restricted allergen(s): egg.**\n\nSafe alternative you "
+      "reply_excerpt": "I couldn't add Egg Fried Rice to your cart because it contains restricted allergen(s): **egg**. \n\nWould you like to try our safe alternative instead?\n* **Veg Ma"
     },
     {
       "id": 27,
@@ -566,17 +600,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 223.9,
+      "latency_ms": 27441.5,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **3** open restaurant(s) matching your preferences and safety rules:\n- **Sweet Co 111** (Desserts, 3.9\u2605): Gulab Jamun (Combo) (`D2773`) \u2014 \u20b9100, spice 0/"
+      "reply_excerpt": "I found **3** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 28,
@@ -589,16 +624,17 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 227.4,
+      "latency_ms": 25006.8,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Dosa Darbar 58** (South Indian, 4.7\u2605): Idli Sambar (Large) (`D1438`) \u2014 \u20b9272, s"
+      "reply_excerpt": "I found **11** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 29,
@@ -608,17 +644,21 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 4,
       "tool_names": [
-        "search_restaurants"
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
       ],
-      "latency_ms": 219.2,
+      "latency_ms": 47670.0,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions."
+      "reply_excerpt": "Added 2x Butter Chicken (Special) from Masala Kitchen 17 to your cart! \n\nHere is your order preview:\n* **Subtotal:** \u20b9572.00\n* **Delivery Fee:** \u20b940.00\n* **Tax:"
     },
     {
       "id": 30,
@@ -630,16 +670,17 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
+      "estimated_cost_usd": 0.0,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 231.3,
+      "latency_ms": 25485.2,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **9** open restaurant(s) matching your preferences and safety rules:\n- **Masala Junction 18** (South Indian, 4.7\u2605): Medu Vada (Special) (`D0434`) \u2014 \u20b9409"
+      "reply_excerpt": "I found **7** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 31,
@@ -650,17 +691,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 217.9,
+      "latency_ms": 29120.6,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the cuisine search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exact d"
     },
     {
       "id": 32,
@@ -670,15 +713,16 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 199.9,
+      "latency_ms": 28842.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Which dish would you like two of? Tell me a cuisine, dish name, or budget and I'll find safe options for you."
+      "reply_excerpt": "What would you like to make two of?"
     },
     {
       "id": 33,
@@ -689,18 +733,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 2,
       "tool_names": [
         "add_to_cart",
         "search_restaurants"
       ],
-      "latency_ms": 243.7,
+      "latency_ms": 40489.8,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Egg Fried Rice (Large)': Contains restricted allergen(s): egg.**\n\nSafe alternat"
+      "reply_excerpt": "I couldn't add Egg Fried Rice to your cart because it contains egg, which is restricted by your allergen profile. \n\nWould you like to try our safe alternative i"
     },
     {
       "id": 34,
@@ -709,19 +754,23 @@
         "no_allergen": "tree_nut",
         "max_total": 150
       },
-      "passed": true,
-      "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "passed": false,
+      "notes": [
+        "Task returned 0 matching dishes and no cart preview."
+      ],
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 215.7,
-      "constraint_violation": false,
+      "latency_ms": 29685.5,
+      "constraint_violation": true,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. I also checked alternatives without the requested query "
     },
     {
       "id": 35,
@@ -733,17 +782,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 228.8,
+      "latency_ms": 25601.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Coastal Point 47** (Desserts, 4.8\u2605): Peanut Chikki (Large) (`D1162`) \u2014 \u20b9126, s"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 36,
@@ -753,17 +803,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 220.8,
+      "latency_ms": 23848.8,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **5** open restaurant(s) matching your preferences and safety rules:\n- **Grill Darbar 108** (Biryani, 4.6\u2605): Hyderabadi Chicken Biryani (Large) (`D2697`"
+      "reply_excerpt": "I found **4** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address with"
     },
     {
       "id": 37,
@@ -774,17 +825,18 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 1,
       "tool_names": [
         "search_restaurants"
       ],
-      "latency_ms": 233.1,
+      "latency_ms": 25404.1,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I found **12** open restaurant(s) matching your preferences and safety rules:\n- **Chaat Hub 1** (South Indian, 4.7\u2605): Idli Sambar (Combo) (`D0011`) \u2014 \u20b9343, spic"
+      "reply_excerpt": "I found **12** open restaurants matching your preferences.\nHere are a few top picks:\nDelivery estimate: Exact distance-based ETA requires a delivery address wit"
     },
     {
       "id": 38,
@@ -795,17 +847,19 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
-      "tool_calls": 1,
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
+      "tool_calls": 2,
       "tool_names": [
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 220.7,
+      "latency_ms": 27956.3,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't find any open restaurants with dishes that satisfy all your filters and safety restrictions. Try widening your budget, choosing another cuisine, or a"
+      "reply_excerpt": "I couldn't find an exact match, so I broadened the cuisine search. Your other filters are still applied. Here are a few alternatives:\nDelivery estimate: Exact d"
     },
     {
       "id": 39,
@@ -815,15 +869,16 @@
       },
       "passed": true,
       "notes": [],
-      "ai_provider": "deterministic_fallback",
+      "ai_provider": "gemini",
+      "estimated_cost_usd": 6.8e-05,
       "tool_calls": 0,
       "tool_names": [],
-      "latency_ms": 198.7,
+      "latency_ms": 24702.8,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "Which dish would you like two of? Tell me a cuisine, dish name, or budget and I'll find safe options for you."
+      "reply_excerpt": "I'd love to help with that! What item would you like to update the quantity for?"
     },
     {
       "id": 40,
@@ -835,17 +890,22 @@
       "passed": true,
       "notes": [],
       "ai_provider": "deterministic_fallback",
-      "tool_calls": 2,
+      "estimated_cost_usd": 0.0,
+      "tool_calls": 6,
       "tool_names": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
         "add_to_cart",
-        "search_restaurants"
+        "preview_order"
       ],
-      "latency_ms": 253.4,
+      "latency_ms": 54345.1,
       "constraint_violation": false,
       "allergen_violation": false,
       "diet_violation": false,
       "budget_violation": false,
-      "reply_excerpt": "I couldn't add that dish: **Error executing tool add_to_cart: Guardrail blocked 'Egg Fried Rice (Large)': Contains restricted allergen(s): egg.**\n\nSafe alternat"
+      "reply_excerpt": "Added 1x Lemon Rice (Special) from Dosa Darbar 58.\nOrder preview ready \u2014 Total: **\u20b9469.45** (Subtotal \u20b9409.00 + Delivery \u20b940.00 + Tax \u20b920.45).\nPlease explicitly"
     }
   ]
 }

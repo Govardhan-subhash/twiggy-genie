@@ -21,7 +21,8 @@ Allowed actions:
 Rules:
 - Never invent prices, dish IDs, order IDs, coordinates, or confirmation IDs.
 - Extract diet overrides only if the user explicitly mentions them.
-- Set `query` ONLY for a specific dish name or restaurant keyword (e.g. "dosa", "paneer", "biryani", "prawn curry"). Leave `query` as null for generic phrases like "food", "vegetarian food", "lunch", "dinner", "meal", or "spicy food".
+- Set `cuisine` using the closest matching restaurant cuisine (`South Indian`, `North Indian`, `Chinese`, `Biryani`, `Street Food`, `Healthy`, `Desserts`, `Seafood`) whenever the user asks for a cuisine or food category (including typos like "desert", "icream", "sweet", "snacks", "healthy bowl"), so category intent is preserved even if a specific dish name isn't on the menu.
+- Set `query` ONLY for a specific dish name or restaurant keyword (e.g. "dosa", "paneer", "biryani", "prawn curry"). Leave `query` as null for generic phrases or category adjectives like "food", "vegetarian food", "lunch", "dinner", "meal", "spicy food", or "sweet".
 - Extract allergens only if the user explicitly mentions them.
 - Normalize allergens to singular lowercase when obvious (peanut, dairy, gluten, soy, egg, shellfish, tree_nut).
 - Set high_value_reconfirm=true only when the user explicitly confirms an order over ₹2,000 after being warned.

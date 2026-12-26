@@ -1,6 +1,10 @@
 """REST API endpoints for order preview, placement, history, tracking, and cancellation."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import asyncio
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -66,6 +70,40 @@ def track_order(
         return track_order_service(db, current_user, order_id)
     except OrderError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.get("/{order_id}/stream")
+async def stream_order_status(
+    order_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream deterministic order status updates to the chat UI via SSE (G3)."""
+    try:
+        initial = track_order_service(db, current_user, order_id)
+    except OrderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    async def order_events():
+        last_status = None
+        current = initial
+        for _ in range(120):
+            if await request.is_disconnected():
+                break
+            if current.status != last_status:
+                last_status = current.status
+                yield f"event: status_update\ndata: {json.dumps(current.model_dump(mode='json'), ensure_ascii=False)}\n\n"
+            if current.status in {"DELIVERED", "CANCELLED"}:
+                break
+            await asyncio.sleep(5)
+            current = track_order_service(db, current_user, order_id)
+
+    return StreamingResponse(
+        order_events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/{order_id}/cancel", response_model=CancelOrderResponse)

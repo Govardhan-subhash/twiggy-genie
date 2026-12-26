@@ -17,6 +17,8 @@ import type {
 
 type ChatStreamHandlers = {
   onStatus?: (message: string) => void;
+  onToolStart?: (toolName: string, args: Record<string, unknown>) => void;
+  onToolResult?: (item: { tool_name: string; arguments: Record<string, unknown>; summary: string; status: "success" | "error" | "blocked" }) => void;
   onToken?: (text: string) => void;
 };
 
@@ -249,6 +251,21 @@ export const api = {
       }
       if (event === "status" && typeof data.message === "string") {
         handlers.onStatus?.(data.message);
+      } else if (event === "tool_start" && typeof data.tool_name === "string") {
+        handlers.onToolStart?.(
+          data.tool_name,
+          isRecord(data.arguments) ? data.arguments : {},
+        );
+      } else if (event === "tool_result" && typeof data.tool_name === "string") {
+        handlers.onToolResult?.({
+          tool_name: data.tool_name,
+          arguments: isRecord(data.arguments) ? data.arguments : {},
+          summary: typeof data.summary === "string" ? data.summary : "Completed",
+          status:
+            data.status === "blocked" || data.status === "error"
+              ? data.status
+              : "success",
+        });
       } else if (event === "token" && typeof data.text === "string") {
         handlers.onToken?.(data.text);
       } else if (event === "complete") {
@@ -286,5 +303,63 @@ export const api = {
     return apiRequest<{ id: string; title: string; workflow_state: Record<string, unknown>; messages: ChatMessage[] }>(
       `/api/chat/sessions/${encodeURIComponent(sessionId)}`
     );
+  },
+
+  streamOrderTracking(
+    orderId: string,
+    onUpdate: (order: Order) => void,
+  ): () => void {
+    const controller = new AbortController();
+    const token = getStoredToken();
+
+    (async () => {
+      try {
+        const response = await fetch(
+          `${BASE_URL}/api/orders/${encodeURIComponent(orderId)}/stream`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "text/event-stream",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok || !response.body) return;
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          buffer += decoder.decode(value, { stream: !done });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const dataLines: string[] = [];
+            for (const line of frame.split(/\r?\n/)) {
+              if (line.startsWith("data:")) {
+                dataLines.push(line.slice(5).trimStart());
+              }
+            }
+            if (dataLines.length > 0) {
+              try {
+                const parsed = JSON.parse(dataLines.join("\n")) as Order;
+                if (parsed && parsed.order_id) {
+                  onUpdate(parsed);
+                }
+              } catch {
+                // ignore malformed keepalive
+              }
+            }
+          }
+          if (done) break;
+        }
+      } catch {
+        // aborted or disconnected
+      }
+    })();
+
+    return () => controller.abort();
   },
 };

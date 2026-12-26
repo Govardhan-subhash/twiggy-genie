@@ -87,34 +87,56 @@ async def stream_chat_message(
     mcp_url = f"{base_url}/mcp"
 
     async def event_stream():
-        task = asyncio.create_task(
-            handle_chat_turn(
-                db=db,
-                user=current_user,
-                bearer_token=credentials.credentials,
-                message=payload.message,
-                session_id=payload.session_id,
-                mcp_url=mcp_url,
-            )
-        )
-        try:
-            yield _sse_frame("status", {"message": "Checking your request and live menus..."})
-            while not task.done():
-                done, _ = await asyncio.wait({task}, timeout=12)
-                if not done:
-                    yield ": keep-alive\n\n"
+        queue: asyncio.Queue[dict] = asyncio.Queue()
 
-            response = task.result()
-            for chunk in _reply_chunks(response.reply):
-                yield _sse_frame("token", {"text": chunk})
-                await asyncio.sleep(0.02)
-            yield _sse_frame("complete", response.model_dump(mode="json"))
-        except Exception as exc:
-            logger.exception("Genie streaming workflow failed")
-            yield _sse_frame(
-                "error",
-                {"message": f"Genie workflow encountered an error: {type(exc).__name__}"},
-            )
+        async def push_event(evt: dict) -> None:
+            await queue.put(evt)
+
+        async def run_turn() -> None:
+            try:
+                response = await handle_chat_turn(
+                    db=db,
+                    user=current_user,
+                    bearer_token=credentials.credentials,
+                    message=payload.message,
+                    session_id=payload.session_id,
+                    mcp_url=mcp_url,
+                    event_sink=push_event,
+                )
+                await queue.put({"event": "__done__", "response": response})
+            except Exception as exc:
+                logger.exception("Genie streaming workflow failed")
+                await queue.put(
+                    {
+                        "event": "__error__",
+                        "message": f"Genie workflow encountered an error: {type(exc).__name__}",
+                    }
+                )
+
+        task = asyncio.create_task(run_turn())
+        try:
+            yield _sse_frame("status", {"message": "Understanding your request..."})
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=12)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+
+                evt_name = item.get("event")
+                if evt_name == "__done__":
+                    response = item["response"]
+                    for chunk in _reply_chunks(response.reply):
+                        yield _sse_frame("token", {"text": chunk})
+                        await asyncio.sleep(0.015)
+                    yield _sse_frame("complete", response.model_dump(mode="json"))
+                    break
+                if evt_name == "__error__":
+                    yield _sse_frame("error", {"message": item["message"]})
+                    break
+                if evt_name in {"tool_start", "tool_result"}:
+                    payload_data = {k: v for k, v in item.items() if k != "event"}
+                    yield _sse_frame(evt_name, payload_data)
         finally:
             if not task.done():
                 task.cancel()

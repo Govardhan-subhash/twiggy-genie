@@ -1,6 +1,10 @@
 import asyncio
 
-from app.ai.gemini_client import ParsedIntent, deterministic_intent_fallback
+from app.ai.gemini_client import (
+    ParsedIntent,
+    deterministic_intent_fallback,
+    is_explicit_order_approval,
+)
 from app.workflows import ordering_graph as ordering_workflow
 
 
@@ -11,6 +15,19 @@ def test_non_vegetarian_request_is_not_parsed_as_vegetarian():
     )
 
     assert parsed.diet == "nonveg"
+
+
+def test_high_value_confirmation_phrases_are_explicit_approvals():
+    assert is_explicit_order_approval("Confirm high-value order")
+    assert is_explicit_order_approval(
+        "Confirm high-value order — yes, place the order"
+    )
+    parsed = deterministic_intent_fallback(
+        "Confirm high-value order",
+        {"pending_confirmation_id": "CNF-TEST", "pending_high_value": True},
+    )
+    assert parsed.action == "approve_order"
+    assert parsed.high_value_reconfirm is True
 
 
 def test_city_and_dish_are_not_misclassified_as_cuisine():

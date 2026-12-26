@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # Order safety rules
     confirmation_expiry_minutes: int = 10
     high_value_approval_threshold_inr: float = 2000.0
+    enforce_open_hours: bool = True
 
     # Delivery & pricing rules
     delivery_fee_inr: float = 40.0

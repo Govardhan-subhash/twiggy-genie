@@ -75,7 +75,8 @@ def extract_city(text: str) -> str | None:
 
 # Strict explicit-approval detector used to double-check LLM classification.
 _EXPLICIT_APPROVAL_RE = re.compile(
-    r"^\s*(yes[,!\.\s]*(please\s*)?(place|confirm|go\s+ahead|order|do\s+it|submit)|"
+    r"^\s*((?:confirm|approve)(?:\s+the)?\s+high[\s-]?value\s+order|"
+    r"yes[,!\.\s]*(please\s*)?(place|confirm|go\s+ahead|order|do\s+it|submit)|"
     r"confirm(\s+the)?\s+order|place(\s+the)?\s+order|go\s+ahead(\s+and\s+order)?|"
     r"yes\s+confirm|i\s+confirm(\s+the\s+order)?|approve(\s+the)?\s+order|"
     r"yes\s+i\s+approve)\b",
@@ -146,6 +147,12 @@ def deterministic_intent_fallback(
     if re.search(r"\b(track|order\s+status|where\s+is\s+my\s+order|show\s+(my\s+)?order)\b", lower) or (order_match and "track" in lower):
         return ParsedIntent(action="track_order", order_id=(order_match.group(1).upper() if order_match else last_order_id))
 
+    # G2: Preference memory ("order my usual" / "the usual" / "order again")
+    if re.search(r"\b(my\s+usual|the\s+usual|order\s+again|same\s+as\s+last\s+time)\b", lower):
+        if re.search(r"\b(show|what|suggest|recommend|check)\b", lower):
+            return ParsedIntent(action="search")
+        return ParsedIntent(action="add_to_cart", quantity=1)
+
     # View cart
     if re.search(r"\b(view|show|my)\s+cart\b", lower):
         return ParsedIntent(action="view_cart")
@@ -212,7 +219,7 @@ def deterministic_intent_fallback(
 
     cuisine = None
     for c in ["South Indian", "North Indian", "Chinese", "Biryani", "Street Food", "Healthy", "Desserts", "Italian", "Fast Food", "Continental", "Bakery"]:
-        if c.lower() in lower or (c == "Desserts" and "dessert" in lower):
+        if c.lower() in lower or (c == "Desserts" and any(w in lower for w in ("dessert", "desert", "ice cream", "icecream"))):
             cuisine = c
             break
 

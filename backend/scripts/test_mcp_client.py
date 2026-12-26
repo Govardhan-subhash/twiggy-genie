@@ -68,7 +68,12 @@ async def run_mcp_verification(base_url: str) -> None:
                 tools_resp = await session.list_tools()
                 names = {t.name for t in tools_resp.tools}
                 assert names == EXPECTED_TOOLS, f"Tool mismatch: got {names}, expected {EXPECTED_TOOLS}"
-                print(f"[PASS] Discovered exact 8 MCP tools: {sorted(names)}")
+                for tool in tools_resp.tools:
+                    in_schema = getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None)
+                    out_schema = getattr(tool, "output_schema", None) or getattr(tool, "outputSchema", None)
+                    assert in_schema and isinstance(in_schema, dict), f"Missing inputSchema for {tool.name}"
+                    assert out_schema and isinstance(out_schema, dict), f"Missing outputSchema for {tool.name}"
+                print(f"[PASS] Discovered exact 8 MCP tools with typed input & output schemas: {sorted(names)}")
 
                 # 4. search_restaurants
                 s_res = _extract_payload(await session.call_tool("search_restaurants", {"city": "Bengaluru", "max_budget": 350, "spice_preference": "spicy"}))

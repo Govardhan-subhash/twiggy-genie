@@ -77,7 +77,11 @@ def _validate_cart_for_order(db: Session, user: User, cart: Cart):
     if not restaurant:
         raise OrderError("Restaurant no longer exists.", 404, "RESTAURANT_NOT_FOUND")
 
-    available, avail_reason = check_restaurant_availability(restaurant.is_open, restaurant.open_hours, enforce_hours=False)
+    available, avail_reason = check_restaurant_availability(
+        restaurant.is_open,
+        restaurant.open_hours,
+        enforce_hours=get_settings().enforce_open_hours,
+    )
     if not available:
         raise OrderError(
             f"Cannot order from '{restaurant.name}': {avail_reason}",
@@ -461,3 +465,47 @@ def cancel_order_service(
         message=f"Order {order.id} has been cancelled.",
         order=serialized,
     )
+
+
+def get_user_order_preferences(db: Session, user_id: int, limit_orders: int = 10) -> dict:
+    """Summarize a user's favorite restaurant & dishes from past non-cancelled orders (G2)."""
+    orders = (
+        db.query(Order)
+        .options(joinedload(Order.items))
+        .filter(Order.user_id == user_id, Order.status != "CANCELLED")
+        .order_by(Order.placed_at.desc())
+        .limit(limit_orders)
+        .all()
+    )
+    if not orders:
+        return {"has_history": False, "usual_restaurant_id": None, "usual_restaurant_name": None, "usual_dishes": []}
+
+    rest_counts: dict[str, dict] = {}
+    dish_counts: dict[str, dict] = {}
+    for order in orders:
+        rc = rest_counts.setdefault(
+            order.restaurant_id,
+            {"restaurant_id": order.restaurant_id, "restaurant_name": order.restaurant_name, "count": 0},
+        )
+        rc["count"] += 1
+        for item in order.items:
+            dc = dish_counts.setdefault(
+                item.dish_id,
+                {
+                    "dish_id": item.dish_id,
+                    "dish_name": item.dish_name,
+                    "restaurant_id": order.restaurant_id,
+                    "restaurant_name": order.restaurant_name,
+                    "count": 0,
+                },
+            )
+            dc["count"] += item.quantity
+
+    top_rest = max(rest_counts.values(), key=lambda x: x["count"])
+    top_dishes = sorted(dish_counts.values(), key=lambda x: -x["count"])[:4]
+    return {
+        "has_history": True,
+        "usual_restaurant_id": top_rest["restaurant_id"],
+        "usual_restaurant_name": top_rest["restaurant_name"],
+        "usual_dishes": top_dishes,
+    }
