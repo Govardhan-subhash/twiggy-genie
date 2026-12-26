@@ -9,6 +9,7 @@ import RestaurantsPage from "./pages/RestaurantsPage";
 import CartPage from "./pages/CartPage";
 import OrdersPage from "./pages/OrdersPage";
 import ProfilePage from "./pages/ProfilePage";
+import GroupOrderPage from "./pages/GroupOrderPage";
 import { api } from "./services/api";
 import FoodBackdrop from "./components/FoodBackdrop";
 
@@ -52,6 +53,7 @@ function ProtectedRoutes() {
         <Route path="/cart" element={<CartPage onCartUpdated={refreshCartCount} />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/group/:shareCode" element={<GroupOrderPage onCartUpdated={refreshCartCount} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

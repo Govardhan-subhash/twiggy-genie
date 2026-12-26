@@ -5,8 +5,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  CloudSun,
   Flame,
   Leaf,
+  Mic,
+  MicOff,
   Plus,
   Send,
   ShieldAlert,
@@ -17,13 +20,15 @@ import {
   Store,
   UtensilsCrossed,
   UserRound,
+  Volume2,
+  VolumeX,
   Wallet,
   Wrench,
   XCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import type { Cart, ChatMessage, ChatReply, Order, OrderPreview, RestaurantSummary, ToolTraceItem } from "../types";
+import type { Cart, ChatMessage, ChatReply, ChatSessionSummary, Order, OrderPreview, RestaurantSummary, ToolTraceItem } from "../types";
 import { DietBadge, DishArtwork, EmptyGenieHero, HighValueBanner, SpiceBadge } from "../components/Badges";
 
 const QUICK_PROMPTS = [
@@ -167,6 +172,10 @@ export default function GenieChatPage({
   const [activeAssistantId, setActiveAssistantId] = useState<number | null>(null);
   const [streamStatus, setStreamStatus] = useState("");
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(false);
+  const [contextHint, setContextHint] = useState<{ reason: string; suggested_prompt: string } | null>(null);
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const refreshCart = async () => {
@@ -181,41 +190,49 @@ export default function GenieChatPage({
 
   useEffect(() => {
     void refreshCart();
+    void api
+      .getContextSuggestion()
+      .then((res) => setContextHint({ reason: res.reason, suggested_prompt: res.suggested_prompt }))
+      .catch(() => {});
   }, []);
+
+  const loadSessionById = async (targetId: string) => {
+    const detail = await api.getChatSession(targetId);
+    setSessionId(detail.id);
+    localStorage.setItem(sessionStorageKey, detail.id);
+    setMessages(detail.messages || []);
+    setDietaryConfirmation(null);
+    const ws = detail.workflow_state || {};
+    setRestaurants(Array.isArray(ws.last_restaurants) ? (ws.last_restaurants as RestaurantSummary[]) : []);
+    if (ws.pending_confirmation_id && ws.pending_preview) {
+      setPreview(ws.pending_preview as OrderPreview);
+    } else {
+      setPreview(null);
+    }
+    if (typeof ws.last_order_id === "string" && ws.last_order_id) {
+      try {
+        const ord = await api.trackOrder(ws.last_order_id);
+        setTrackedOrder(ord);
+      } catch {
+        setTrackedOrder(null);
+      }
+    } else {
+      setTrackedOrder(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
     const restoreSession = async () => {
       try {
+        const list = await api.listChatSessions();
+        if (!cancelled) setSessions(list);
         let targetId = localStorage.getItem(sessionStorageKey);
-        if (!targetId) {
-          const sessions = await api.listChatSessions();
-          if (sessions.length > 0) {
-            targetId = sessions[0].id;
-            localStorage.setItem(sessionStorageKey, targetId);
-          }
+        if (!targetId && list.length > 0) {
+          targetId = list[0].id;
         }
         if (!targetId || cancelled) return;
-
-        const detail = await api.getChatSession(targetId);
-        if (cancelled) return;
-        setSessionId(detail.id);
-        setMessages(detail.messages || []);
-        const ws = detail.workflow_state || {};
-        if (Array.isArray(ws.last_restaurants)) {
-          setRestaurants(ws.last_restaurants as RestaurantSummary[]);
-        }
-        if (ws.pending_confirmation_id && ws.pending_preview) {
-          setPreview(ws.pending_preview as OrderPreview);
-        }
-        if (typeof ws.last_order_id === "string" && ws.last_order_id) {
-          try {
-            const ord = await api.trackOrder(ws.last_order_id);
-            if (!cancelled) setTrackedOrder(ord);
-          } catch {
-            // ignore if order no longer exists
-          }
-        }
+        await loadSessionById(targetId);
       } catch {
         localStorage.removeItem(sessionStorageKey);
       }
@@ -295,6 +312,7 @@ export default function GenieChatPage({
       });
       setSessionId(reply.session_id);
       localStorage.setItem(sessionStorageKey, reply.session_id);
+      void api.listChatSessions().then(setSessions).catch(() => {});
       setAiProvider(reply.ai_provider);
       setDietaryConfirmation(reply.dietary_confirmation);
       setRestaurants(reply.restaurants || []);
@@ -328,6 +346,12 @@ export default function GenieChatPage({
       if (reply.order) {
         setPreview(null);
         setTrackedOrder(reply.order);
+      }
+      if (voiceReply && typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(reply.reply.replace(/[*_`#]/g, ""));
+        utter.lang = "en-IN";
+        window.speechSynthesis.speak(utter);
       }
     } catch (err) {
       setMessages((prev) => prev.filter((message) => message.id !== assistantId));
@@ -372,6 +396,42 @@ export default function GenieChatPage({
     await sendMessage("Preview my order");
   };
 
+  const handleVoiceInput = () => {
+    type SpeechRecCtor = new () => {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+    };
+    const w = window as unknown as { SpeechRecognition?: SpeechRecCtor; webkitSpeechRecognition?: SpeechRecCtor };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setError("Voice recognition is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    const recognition = new SpeechRec();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setListening(true);
+    setError("");
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || "";
+      if (transcript.trim()) {
+        setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()));
+      }
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      setError("Could not capture voice input. Please check microphone permissions.");
+    };
+    recognition.onend = () => setListening(false);
+    recognition.start();
+  };
+
   return (
     <div className="page-enter grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* LEFT PANEL: Chat Conversation */}
@@ -398,15 +458,69 @@ export default function GenieChatPage({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleStartNewChat}
-            disabled={sending}
-            className="text-xs font-semibold text-stone-600 hover:text-orange-600 px-3 py-1.5 rounded-lg hover:bg-orange-50 disabled:opacity-50 cursor-pointer"
-          >
-            New chat
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (voiceReply && "speechSynthesis" in window) window.speechSynthesis.cancel();
+                setVoiceReply(!voiceReply);
+              }}
+              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer ${
+                voiceReply ? "bg-orange-100 text-orange-700" : "text-stone-600 hover:bg-stone-100"
+              }`}
+              title="Toggle voice replies (Speech-out)"
+            >
+              {voiceReply ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{voiceReply ? "Voice On" : "Voice Off"}</span>
+            </button>
+            {sessions.length > 0 && (
+              <select
+                value={sessionId || ""}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id) void loadSessionById(id);
+                }}
+                disabled={sending}
+                aria-label="Past chat sessions"
+                className="max-w-[140px] sm:max-w-[180px] text-xs font-medium text-stone-700 bg-stone-50 border border-stone-200 rounded-lg px-2 py-1.5 cursor-pointer"
+              >
+                <option value="" disabled>
+                  History ({sessions.length})
+                </option>
+                {sessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={handleStartNewChat}
+              disabled={sending}
+              className="text-xs font-semibold text-stone-600 hover:text-orange-600 px-3 py-1.5 rounded-lg hover:bg-orange-50 disabled:opacity-50 cursor-pointer"
+            >
+              New chat
+            </button>
+          </div>
         </div>
+
+        {contextHint && (
+          <div className="px-5 py-2 border-b border-amber-100 bg-amber-50/70 flex items-center justify-between gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => void sendMessage(contextHint.suggested_prompt)}
+              disabled={sending}
+              className="flex items-center gap-2 text-xs text-amber-900 hover:text-orange-700 font-medium cursor-pointer text-left"
+            >
+              <CloudSun className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{contextHint.reason}</span>
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-[11px] font-semibold text-orange-700 shrink-0">
+                Try it
+              </span>
+            </button>
+          </div>
+        )}
 
         <div className="chat-transcript flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {messages.length === 0 ? (
@@ -614,6 +728,19 @@ export default function GenieChatPage({
             disabled={sending}
             className="form-control flex-1 px-4 py-2.5 text-sm"
           />
+          <button
+            type="button"
+            onClick={handleVoiceInput}
+            disabled={sending || listening}
+            title="Speak your order (Voice input)"
+            className={`p-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+              listening
+                ? "bg-red-50 border-red-300 text-red-600 animate-pulse"
+                : "border-stone-200 text-stone-600 hover:bg-stone-100"
+            }`}
+          >
+            {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
           <button
             type="submit"
             disabled={sending || !input.trim()}

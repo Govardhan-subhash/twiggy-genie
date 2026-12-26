@@ -5,6 +5,7 @@ from app.models.restaurant import Restaurant, Dish
 from app.models.cart import Cart, CartItem, DietaryConsent
 from app.models.order import Order, OrderItem, OrderConfirmation
 from app.models.chat import ChatSession, ChatMessage
+from app.models.group_order import GroupOrder, GroupOrderItem
 
 __all__ = [
     "User",
@@ -19,4 +20,6 @@ __all__ = [
     "OrderConfirmation",
     "ChatSession",
     "ChatMessage",
+    "GroupOrder",
+    "GroupOrderItem",
 ]

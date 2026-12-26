@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, cart, chat, orders, restaurants
+from app.api import auth, cart, chat, group_orders, orders, restaurants
 from app.core.config import get_settings
 from app.core.database import Base, engine
 import app.models  # noqa: F401 - register all ORM models on metadata
@@ -53,6 +53,7 @@ app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(chat.router)
+app.include_router(group_orders.router)
 
 # Mount official Python MCP SDK Streamable HTTP server at /mcp
 app.mount("/mcp", mcp_asgi_app)

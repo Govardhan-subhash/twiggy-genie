@@ -554,6 +554,16 @@ def _effective_max_budget(intent: ParsedIntent, state: GenieState) -> float | No
 
 async def search_node(state: GenieState) -> GenieState:
     intent = ParsedIntent.model_validate(state["intent"])
+    # Bonus: Time-of-day & weather contextual suggestion
+    context_note = None
+    if re.search(r"\b(weather|mausam|time\s+of\s+day|right\s+now|mood)\b", state.get("user_message", ""), re.IGNORECASE) and not intent.cuisine:
+        from app.services.context_suggestions import get_contextual_suggestion
+        ctx = get_contextual_suggestion(city or "Bengaluru")
+        intent.cuisine = ctx["recommended_cuisine"]
+        if not intent.spice_preference and ctx.get("spice_preference"):
+            intent.spice_preference = ctx["spice_preference"]
+        context_note = ctx["reason"]
+
     # G2: Handle "my usual" / "order again" preference memory requests
     if re.search(r"\b(my\s+usual|the\s+usual|order\s+again|same\s+as\s+last\s+time)\b", state.get("user_message", ""), re.IGNORECASE):
         prefs = state.get("order_preferences") or {}
@@ -683,6 +693,8 @@ async def search_node(state: GenieState) -> GenieState:
             f"I found **{len(restaurants)}** open restaurants matching your preferences.",
             "Here are a few top picks:",
         ]
+    if context_note:
+        lines.insert(0, f"🌤️ {context_note}")
     safe_facts = []
     for r in restaurants[:4]:
         dish = (r.get("matching_dishes") or [None])[0]
@@ -1158,19 +1170,27 @@ async def cancel_node(state: GenieState) -> GenieState:
     return state
 
 
+_HINGLISH_RE = re.compile(
+    r"\b(kya|chahiye|teekha|meetha|mithai|bina|kar\s*do|haan|nahi|sasta|ke\s+andar|ke\s+niche|dikhao|batao|mera|khana|bhejo|pakka|rehne\s+do|mat\s+karo)\b",
+    re.IGNORECASE,
+)
+
+
 def compose_reply(state: GenieState) -> GenieState:
-    """Final node: phrase the response via Gemini when configured, strictly grounded in tool results."""
+    """Final node: return crisp verified draft for English turns; polish Hinglish via LLM (Point 5)."""
     draft = state.get("draft_reply", "How can I help you with your order?")
     facts = state.get("structured_facts", {})
+    is_hinglish = bool(_HINGLISH_RE.search(state.get("user_message") or ""))
     if (
-        state.get("dietary_confirmation_waiting")
+        not is_hinglish
+        or state.get("dietary_confirmation_waiting")
         or state.get("pending_location_change")
         or "results" in facts
         or "restaurants_found" in facts
     ):
         state["reply"] = draft
         return state
-    # When an LLM provider is active (Gemini or Groq fallback), polish reply strictly from verified facts.
+    # When Hinglish is detected and an LLM provider is active, phrase reply naturally in Hinglish.
     if state.get("ai_provider") in {"gemini", "groq_fallback"}:
         reply, provider = generate_reply_with_gemini(
             user_message=state["user_message"],

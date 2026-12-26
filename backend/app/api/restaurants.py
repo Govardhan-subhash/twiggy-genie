@@ -7,6 +7,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.restaurant import MenuResponse, SearchRestaurantsResponse
+from app.services.context_suggestions import get_contextual_suggestion
 from app.services.restaurant_service import (
     NotFoundError,
     get_menu_service,
@@ -14,6 +15,12 @@ from app.services.restaurant_service import (
 )
 
 router = APIRouter(prefix="/api/restaurants", tags=["Restaurants"])
+
+
+@router.get("/suggestions/context")
+def get_context_suggestion(current_user: User = Depends(get_current_user)):
+    """Return time-of-day (IST) and live city weather recommendation (Bonus)."""
+    return get_contextual_suggestion(current_user.profile.city)
 
 
 @router.get("", response_model=SearchRestaurantsResponse)

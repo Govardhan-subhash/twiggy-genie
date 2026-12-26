@@ -79,7 +79,7 @@ _EXPLICIT_APPROVAL_RE = re.compile(
     r"yes[,!\.\s]*(please\s*)?(place|confirm|go\s+ahead|order|do\s+it|submit)|"
     r"confirm(\s+the)?\s+order|place(\s+the)?\s+order|go\s+ahead(\s+and\s+order)?|"
     r"yes\s+confirm|i\s+confirm(\s+the\s+order)?|approve(\s+the)?\s+order|"
-    r"yes\s+i\s+approve)\b",
+    r"yes\s+i\s+approve|haan[,!\.\s]*(order\s+)?kar\s*do|haan\s+place\s+kar\s*do|pakka\s+confirm)\b",
     re.IGNORECASE,
 )
 
@@ -89,7 +89,7 @@ _AMBIGUOUS_NON_APPROVAL_RE = re.compile(
 )
 
 _REJECTION_RE = re.compile(
-    r"\b(changed\s+my\s+mind|never\s*mind|don'?t\s+order|do\s+not\s+order|cancel\s+(the\s+)?(preview|cart)|no\s+thanks|nope|stop)\b",
+    r"\b(changed\s+my\s+mind|never\s*mind|don'?t\s+order|do\s+not\s+order|cancel\s+(the\s+)?(preview|cart)|no\s+thanks|nope|stop|nahi\s+chahiye|rehne\s+do|mat\s+karo)\b",
     re.IGNORECASE,
 )
 
@@ -164,11 +164,14 @@ def deterministic_intent_fallback(
     if has_pending and re.search(r"\b(what\s+is\s+the\s+total|total|looks\s+good|maybe|sounds\s+good)\b", lower):
         return ParsedIntent(action="preview_order")
 
-    # Extract common constraints
+    # Extract common constraints (English + Hinglish)
     max_budget = None
-    budget_match = re.search(r"(?:under|below|less\s+than|budget|max|upto|up\s+to|₹|rs\.?)\s*(\d{2,5})", lower)
+    budget_match = re.search(
+        r"(?:under|below|less\s+than|budget|max|upto|up\s+to|₹|rs\.?)\s*(\d{2,5})|(\d{2,5})\s*(?:ke\s+andar|ke\s+niche|tak)",
+        lower,
+    )
     if budget_match:
-        max_budget = float(budget_match.group(1))
+        max_budget = float(budget_match.group(1) or budget_match.group(2))
 
     max_eta = None
     eta_match = re.search(r"(?:within|in|under|less\s+than)\s*(\d{1,3})\s*(?:min|mins|minutes)", lower)
@@ -176,11 +179,11 @@ def deterministic_intent_fallback(
         max_eta = int(eta_match.group(1))
 
     spice = None
-    if re.search(r"\b(less\s+spicy|not\s+spicy|mild|non-spicy|light)\b", lower):
+    if re.search(r"\b(less\s+spicy|not\s+spicy|mild|non-spicy|light|kam\s+teekha)\b", lower):
         spice = "mild"
-    elif re.search(r"\b(extra\s+spicy|very\s+spicy|fiery)\b", lower):
+    elif re.search(r"\b(extra\s+spicy|very\s+spicy|fiery|bahut\s+teekha)\b", lower):
         spice = "extra spicy"
-    elif re.search(r"\bspicy|hot\b", lower):
+    elif re.search(r"\b(spicy|hot|teekha|chatpata|masaledar)\b", lower):
         spice = "spicy"
     elif re.search(r"\bmedium\s+spicy|moderate\b", lower):
         spice = "medium"
@@ -219,7 +222,7 @@ def deterministic_intent_fallback(
 
     cuisine = None
     for c in ["South Indian", "North Indian", "Chinese", "Biryani", "Street Food", "Healthy", "Desserts", "Italian", "Fast Food", "Continental", "Bakery"]:
-        if c.lower() in lower or (c == "Desserts" and any(w in lower for w in ("dessert", "desert", "ice cream", "icecream"))):
+        if c.lower() in lower or (c == "Desserts" and any(w in lower for w in ("dessert", "desert", "ice cream", "icecream", "meetha", "mithai"))):
             cuisine = c
             break
 
@@ -250,10 +253,12 @@ def deterministic_intent_fallback(
             allergens=allergens,
         )
 
-    # Pure quantity update ("make it two")
-    if re.search(r"^\s*(make\s+it|change\s+(the\s+)?quantity\s+to|set\s+(it\s+)?to)\b", lower):
+    # Pure quantity update ("make it two" / "2 kar do")
+    hinglish_qty = re.search(r"^\s*(\d{1,2})\s*(?:kar\s*do|chahiye|bhejo)\b", lower)
+    if hinglish_qty or re.search(r"^\s*(make\s+it|change\s+(the\s+)?quantity\s+to|set\s+(it\s+)?to)\b", lower):
+        target_q = int(hinglish_qty.group(1)) if hinglish_qty else (quantity or 2)
         if has_cart or has_recent_dishes:
-            return ParsedIntent(action="update_quantity", quantity=quantity or 2)
+            return ParsedIntent(action="update_quantity", quantity=target_q)
         return ParsedIntent(
             action="clarify",
             clarifying_question="Which dish would you like two of? Tell me a cuisine, dish name, or budget and I'll find safe options for you.",

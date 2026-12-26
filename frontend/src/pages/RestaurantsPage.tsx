@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Clock, MapPin, Plus, Search, Star, Store, Utensils } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Clock, MapPin, Plus, Search, Star, Store, Users, Utensils } from "lucide-react";
 import { api } from "../services/api";
 import type { Dish, MenuResponse, RestaurantSummary } from "../types";
 import {
@@ -16,6 +17,7 @@ export default function RestaurantsPage({
 }: {
   onCartUpdated: () => Promise<void>;
 }) {
+  const navigate = useNavigate();
   const [city, setCity] = useState("");
   const [cuisine, setCuisine] = useState("");
   const [maxBudget, setMaxBudget] = useState("");
@@ -256,12 +258,31 @@ export default function RestaurantsPage({
                 </p>
               )}
             </div>
-            <button
-              onClick={() => setSelectedMenu(null)}
-              className="text-sm text-stone-500 hover:text-stone-900 px-3 py-1 rounded-lg hover:bg-stone-100 cursor-pointer"
-            >
-              Close menu
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {selectedMenu.restaurant.is_open && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const g = await api.createGroupOrder(selectedMenu.restaurant.id);
+                      navigate(`/group/${g.share_code}`);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not start group order.");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-200 hover:bg-orange-100 px-3 py-1.5 rounded-lg cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Group Order
+                </button>
+              )}
+              <button
+                onClick={() => setSelectedMenu(null)}
+                className="text-sm text-stone-500 hover:text-stone-900 px-3 py-1 rounded-lg hover:bg-stone-100 cursor-pointer"
+              >
+                Close menu
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -385,13 +406,33 @@ export default function RestaurantsPage({
                 </div>
               )}
 
-              <button
-                onClick={() => void openMenu(r.id)}
-                className="mt-4 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-stone-200 hover:border-orange-400 hover:bg-orange-50 text-stone-700 hover:text-orange-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <Utensils className="w-3.5 h-3.5" />
-                View full menu
-              </button>
+              <div className="mt-4 flex items-center gap-2">
+                <button
+                  onClick={() => void openMenu(r.id)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-stone-200 hover:border-orange-400 hover:bg-orange-50 text-stone-700 hover:text-orange-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Utensils className="w-3.5 h-3.5" />
+                  View full menu
+                </button>
+                {r.is_open && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const g = await api.createGroupOrder(r.id);
+                        navigate(`/group/${g.share_code}`);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not start group order.");
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-semibold transition-colors cursor-pointer"
+                    title="Start a shareable Group Order link for friends"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    Group
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

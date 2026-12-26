@@ -8,6 +8,7 @@ import type {
   ChatMessage,
   ChatReply,
   ChatSessionSummary,
+  Dish,
   MenuResponse,
   Order,
   OrderPreview,
@@ -361,5 +362,87 @@ export const api = {
     })();
 
     return () => controller.abort();
+  },
+
+  getContextSuggestion() {
+    return apiRequest<{
+      city: string;
+      meal_slot: string;
+      weather: { temperature_c: number; condition: string } | null;
+      recommended_cuisine: string;
+      reason: string;
+      suggested_prompt: string;
+    }>("/api/restaurants/suggestions/context");
+  },
+
+  createGroupOrder(restaurantId: string) {
+    return apiRequest<{
+      share_code: string;
+      restaurant_id: string;
+      restaurant_name: string;
+    }>("/api/group-orders", {
+      method: "POST",
+      body: JSON.stringify({ restaurant_id: restaurantId }),
+    });
+  },
+
+  getGroupOrder(shareCode: string) {
+    return apiRequest<{
+      share_code: string;
+      host_user_id: number;
+      host_name: string;
+      restaurant_id: string;
+      restaurant_name: string;
+      status: string;
+      participants: string[];
+      items: {
+        id: number;
+        participant_name: string;
+        dish_id: string;
+        dish_name: string;
+        unit_price: number;
+        quantity: number;
+        line_total: number;
+      }[];
+      subtotal: number;
+      delivery_fee: number;
+      tax: number;
+      total_amount: number;
+    }>(`/api/group-orders/${encodeURIComponent(shareCode)}`);
+  },
+
+  getGroupOrderMenu(shareCode: string) {
+    return apiRequest<Dish[]>(`/api/group-orders/${encodeURIComponent(shareCode)}/menu`);
+  },
+
+  addGroupItem(shareCode: string, participantName: string, dishId: string, quantity = 1) {
+    return apiRequest(`/api/group-orders/${encodeURIComponent(shareCode)}/items`, {
+      method: "POST",
+      body: JSON.stringify({
+        participant_name: participantName,
+        dish_id: dishId,
+        quantity,
+      }),
+    });
+  },
+
+  updateGroupItem(shareCode: string, itemId: number, quantity: number) {
+    return apiRequest(`/api/group-orders/${encodeURIComponent(shareCode)}/items/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ quantity }),
+    });
+  },
+
+  removeGroupItem(shareCode: string, itemId: number) {
+    return apiRequest(`/api/group-orders/${encodeURIComponent(shareCode)}/items/${itemId}`, {
+      method: "DELETE",
+    });
+  },
+
+  importGroupOrder(shareCode: string) {
+    return apiRequest<{ group: unknown; cart: Cart }>(
+      `/api/group-orders/${encodeURIComponent(shareCode)}/import`,
+      { method: "POST" },
+    );
   },
 };
