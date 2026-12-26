@@ -713,6 +713,21 @@ export default function GenieChatPage({
           <div ref={endRef} />
         </div>
 
+        {listening && (
+          <div className="px-4 py-2 border-t border-red-200 bg-red-50/80 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-red-700">
+              <div className="flex items-center gap-1 h-4" aria-hidden="true">
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+              </div>
+              <span>Listening... Speak your order in English or Hinglish</span>
+            </div>
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+          </div>
+        )}
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
