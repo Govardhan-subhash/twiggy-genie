@@ -60,6 +60,24 @@ curl -X POST https://<your-backend-url>/api/eval/token \
 
 Returns `{"token": "..."}` — pass it as `Authorization: Bearer <token>` when connecting any MCP client (MCP Inspector, Claude Desktop, Cursor) to `/mcp`.
 
+## Live Deployment & Test Logins
+
+- **Frontend (Vercel):** `https://twiggy-genie-two-theta.vercel.app`
+- **Backend & Remote MCP (`/mcp`):** Deploy `backend/` using `docs/DEPLOYMENT.md` and set `VITE_API_BASE_URL` on Vercel.
+- **Test Login / Signup:** Open `/signup` to create an account with your city, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, and default budget — or generate an isolated API/MCP test user & Bearer token via `/api/eval/token` below.
+
+## Feature Status
+
+- **Mandatory (M1–M6):** Auth & profiles, Commerce API + deterministic simulator, Remote `/mcp` (8 typed tools + Bearer auth), Genie LangGraph agent, backend guardrails (`allergens`, `diet`, `default_budget`, `>₹2,000` double confirmation, prompt-injection defense), 40-intent automated evaluation.
+- **Good-to-have (G1–G3):** Live SSE streaming with real-time `tool_start`/`tool_result` trace, order preference memory (`"my usual"`), live SSE order tracking in chat (`/api/orders/{id}/stream`).
+- **Bonus:** Voice ordering (speech-in & speech-out), Hinglish support, Group orders via shared link (`/group/:shareCode`), Time-of-day (IST) & live Open-Meteo weather suggestions.
+
+## AI Usage Log
+
+- **Primary LLM (`google-genai`):** `gemini-3.5-flash-lite` for structured JSON intent parsing (`ParsedIntent` Pydantic schema) and Hinglish conversational phrasing.
+- **Fallback LLM:** Groq (`llama-3.3-70b-versatile`) via OpenAI-compatible HTTP endpoint when Gemini fails, plus a deterministic rule-based parser (`deterministic_fallback`) when offline or unconfigured.
+- **Engineering Assistant:** Built and iteratively tested with Antigravity AI coding assistant; all generated code was inspected, unit/integration tested (`42/42` pytest), and verified against real MCP Streamable HTTP clients and the 40-intent dataset.
+
 ## Documentation
 
 | Guide | Purpose |
