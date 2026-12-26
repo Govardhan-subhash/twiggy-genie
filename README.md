@@ -75,7 +75,7 @@ Returns `{"token": "..."}` — pass it as `Authorization: Bearer <token>` when c
 ## AI Usage Log
 
 - **Primary LLM (`google-genai`):** `gemini-3.5-flash-lite` for structured JSON intent parsing (`ParsedIntent` Pydantic schema) and Hinglish conversational phrasing.
-- **Fallback LLM:** Groq (`llama-3.3-70b-versatile`) via OpenAI-compatible HTTP endpoint when Gemini fails, plus a deterministic rule-based parser (`deterministic_fallback`) when offline or unconfigured.
+- **Fallback LLM:** Groq (`openai/gpt-oss-20b`) via OpenAI-compatible HTTP endpoint when Gemini fails, plus a deterministic rule-based parser (`deterministic_fallback`) when offline or unconfigured.
 - **Engineering Assistant:** Built and iteratively tested with Antigravity AI coding assistant; all generated code was inspected, unit/integration tested (`42/42` pytest), and verified against real MCP Streamable HTTP clients and the 40-intent dataset.
 
 ## Documentation
