@@ -2,11 +2,11 @@
 
 ## Recommended Production Topology
 
-| Component | Platform | Notes |
-|-----------|----------|-------|
-| Database | **Supabase PostgreSQL** | Use the **Session or Transaction Pooler** connection string with `NullPool` (already configured in `backend/app/core/database.py`). |
-| Backend + Remote MCP (`/mcp`) | **Render** or **Railway** (recommended) | Long-running Python ASGI service running `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Avoids serverless cold-start/timeout quirks while remaining stateless (`stateless_http=True`). |
-| Frontend | **Vercel** | Root directory `frontend/`, build command `npm run build`, output directory `dist`. |
+| Component | Platform | Live URL / Status |
+|-----------|----------|-------------------|
+| Database | **Supabase PostgreSQL** | `db.gmnqadmesqekjecpariv.supabase.co` (migrated `0001`–`0003`, 120 restaurants, 3,000 dishes) |
+| Backend + Remote MCP (`/mcp`) | **Vercel** (`backend/vercel.json`) | `https://twiggy-genie-lsqx.vercel.app` (`14/14` live MCP checks passed) |
+| Frontend | **Vercel** (`frontend/vercel.json`) | `https://twiggy-genie-two-theta.vercel.app` (`200 OK`) |
 
 ## Step 1: Supabase PostgreSQL
 
@@ -61,6 +61,6 @@ python backend/scripts/test_mcp_client.py --base-url https://<your-backend-url>
    ```
 3. Deploy. Never place `GEMINI_API_KEY`, `JWT_SECRET`, or `DATABASE_URL` in `VITE_*` variables.
 
-## Why Not Host FastAPI + MCP Solely on Vercel Serverless?
+## Why Vercel Works for Both Frontend & Backend + MCP
 
-Although our MCP server uses `stateless_http=True` (no in-memory session state), Python serverless functions still incur cold starts and strict execution timeouts that can interfere with multi-step Streamable HTTP tool requests and Gemini latency. Deploying FastAPI + `/mcp` on Render/Railway while keeping React on Vercel and PostgreSQL on Supabase gives the most reliable hackathon submission.
+Our `/mcp` server uses `stateless_http=True` (`app/mcp/server.py`) with `NullPool` on Supabase (`app/core/database.py`) and zero in-memory session state, so it works cleanly on Vercel Serverless (`https://twiggy-genie-lsqx.vercel.app/mcp`, verified with all 14 real MCP Streamable HTTP checks). If you ever need persistent long-lived SSE connections beyond serverless timeouts, the same FastAPI app can also run on Render or Railway without code changes.
