@@ -53,17 +53,17 @@ npm run dev
 ## How to Get a Test Token (Contract for Automated Tests)
 
 ```bash
-curl -X POST https://<your-backend-url>/api/eval/token \
+curl -X POST https://twiggy-genie-lsqx.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
 ```
 
-Returns `{"token": "..."}` — pass it as `Authorization: Bearer <token>` when connecting any MCP client (MCP Inspector, Claude Desktop, Cursor) to `/mcp`.
+Returns `{"token": "..."}` — pass it as `Authorization: Bearer <token>` when connecting any MCP client (MCP Inspector, Claude Desktop, Cursor) to `https://twiggy-genie-lsqx.vercel.app/mcp`.
 
 ## Live Deployment & Test Logins
 
 - **Frontend (Vercel):** `https://twiggy-genie-two-theta.vercel.app`
-- **Backend & Remote MCP (`/mcp`):** Deploy `backend/` using `docs/DEPLOYMENT.md` and set `VITE_API_BASE_URL` on Vercel.
+- **Backend & Remote MCP (`/mcp`):** `https://twiggy-genie-lsqx.vercel.app` (MCP endpoint: `https://twiggy-genie-lsqx.vercel.app/mcp`)
 - **Test Login / Signup:** Open `/signup` to create an account with your city, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, and default budget — or generate an isolated API/MCP test user & Bearer token via `/api/eval/token` below.
 
 ## Feature Status
